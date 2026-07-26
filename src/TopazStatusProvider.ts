@@ -1,6 +1,11 @@
 import * as vscode from 'vscode';
 import * as https from 'https';
 
+interface BackgroundServiceHealth {
+    name: string;
+    executedAt: string | null;
+}
+
 interface HealthResponse {
     status: string;
     version: string;
@@ -9,6 +14,7 @@ interface HealthResponse {
     httpsConnectProxyAvailable: boolean;
     acrDockerExecutorAvailable: boolean;
     chaosEnabled: boolean;
+    backgroundServices: BackgroundServiceHealth[];
 }
 
 export class TopazStatusProvider implements vscode.TreeDataProvider<vscode.TreeItem> {
@@ -83,7 +89,18 @@ export class TopazStatusProvider implements vscode.TreeDataProvider<vscode.TreeI
         return element;
     }
 
-    getChildren(): vscode.TreeItem[] {
+    getChildren(element?: vscode.TreeItem): vscode.TreeItem[] {
+        if (element instanceof BackgroundServicesGroupItem) {
+            return element.services.map(s => new BackgroundServiceItem(s));
+        }
+        if (element instanceof BackgroundServiceItem) {
+            const executed = element.service.executedAt
+                ? new Date(element.service.executedAt).toLocaleTimeString()
+                : 'Not yet';
+            const child = new vscode.TreeItem(`Last run: ${executed}`);
+            child.iconPath = new vscode.ThemeIcon(element.service.executedAt ? 'pass' : 'clock');
+            return [child];
+        }
         if (this.error) {
             const errItem = new vscode.TreeItem(`Unavailable: ${this.error}`);
             errItem.iconPath = new vscode.ThemeIcon('error');
@@ -104,7 +121,7 @@ export class TopazStatusProvider implements vscode.TreeDataProvider<vscode.TreeI
             return [item];
         }
         const h = this.health;
-        return [
+        const items: vscode.TreeItem[] = [
             makeItem('Status', h.status, h.status === 'Healthy' ? 'pass' : 'error'),
             makeItem('Version', h.version, 'tag'),
             makeItem('Mode', h.runningMode, 'vm'),
@@ -112,6 +129,24 @@ export class TopazStatusProvider implements vscode.TreeDataProvider<vscode.TreeI
             makeItem('ACR Executor', h.acrDockerExecutorAvailable ? 'Available' : 'Not available', h.acrDockerExecutorAvailable ? 'pass' : 'circle-slash'),
             makeItem('Chaos', h.chaosEnabled ? 'Enabled' : 'Disabled', h.chaosEnabled ? 'zap' : 'zap'),
         ];
+        if ((h.backgroundServices ?? []).length > 0) {
+            items.push(new BackgroundServicesGroupItem(h.backgroundServices));
+        }
+        return items;
+    }
+}
+
+class BackgroundServicesGroupItem extends vscode.TreeItem {
+    constructor(readonly services: BackgroundServiceHealth[]) {
+        super('Background Services', vscode.TreeItemCollapsibleState.Collapsed);
+        this.iconPath = new vscode.ThemeIcon('server-process');
+    }
+}
+
+class BackgroundServiceItem extends vscode.TreeItem {
+    constructor(readonly service: BackgroundServiceHealth) {
+        super(service.name, vscode.TreeItemCollapsibleState.Collapsed);
+        this.iconPath = new vscode.ThemeIcon(service.executedAt ? 'pass' : 'clock');
     }
 }
 
@@ -120,3 +155,5 @@ function makeItem(label: string, value: string, icon: string): vscode.TreeItem {
     item.iconPath = new vscode.ThemeIcon(icon);
     return item;
 }
+
+
