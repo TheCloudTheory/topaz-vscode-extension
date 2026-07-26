@@ -5,7 +5,7 @@
 
 Explore and manage emulated Azure resources using [Topaz](https://topaz.thecloudtheory.com/) directly from VS Code.
 
-> **Important:** This version of the extension requires **Topaz 1.9** (currently available as the nightly build: `thecloudtheory/topaz-host:nightly`). It is not compatible with earlier releases.
+> **Important:** This version of the extension requires **Topaz 1.10** (currently available as the nightly build: `thecloudtheory/topaz-host:nightly`). It is not compatible with earlier releases.
 
 ## What is Topaz?
 
